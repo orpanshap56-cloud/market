@@ -5,8 +5,7 @@ import pandas as pd
 st.set_page_config(page_title="Family Market", page_icon="💰")
 
 # Ссылка на твою таблицу
-url = "[connections.gsheets]
-spreadsheet = "https://docs.google.com/spreadsheets/d/1kYHbFw1DTZqk-nOVhPigplhiIj44uOBqTWsPT-LlnX0/edit""
+url = "https://docs.google.com/spreadsheets/d/1kYHbFw1DTZqk-nOVhPigplhiIj44uOBqTWsPT-LlnX0/edit""
 
 conn = st.connection("gsheets", type=GSheetsConnection)
 
