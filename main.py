@@ -1,61 +1,60 @@
 import streamlit as st
+from streamlit_gsheets import GSheetsConnection
+import pandas as pd
 
-# Настройка страницы
 st.set_page_config(page_title="Family Market", page_icon="💰")
 
-# Инициализация баланса (пока без БД, для теста)
-if 'balance' not in st.session_state:
-    st.session_state.balance = {"Данило": 0, "Жена": 0}
-if 'history' not in st.session_state:
-    st.session_state.history = []
+# --- ПОДКЛЮЧЕНИЕ К ТАБЛИЦЕ ---
+# Вставь сюда свою ссылку!
+url = "https://docs.google.com/spreadsheets/d/1kYHbFw1DTZqk-nOVhPigplhiIj44uOBqTWsPT-LlnX0/edit?usp=sharing"
 
-st.title("💰 Наш Маркетплейс")
+conn = st.connection("gsheets", type=GSheetsConnection)
 
-# Выбор пользователя в боковой панели
-user = st.sidebar.radio("Кто зашел?", ["Данило", "Жена"])
-partner = "Жена" if user == "Данило" else "Данило"
+def get_data():
+    return conn.read(spreadsheet=url, usecols=[0, 1])
 
-st.header(f"Баланс: {st.session_state.balance[user]} 🪙")
+def update_balance(name, new_balance):
+    df = get_data()
+    df.loc[df['Name'] == name, 'Balance'] = new_balance
+    conn.update(spreadsheet=url, data=df)
 
-tab1, tab2, tab3 = st.tabs(["🎯 Задания", "🛍️ Маркетплейс", "📜 История"])
+# --- ИНИЦИАЛИЗАЦИЯ ИНТЕРФЕЙСА ---
+if 'tasks' not in st.session_state:
+    st.session_state.tasks = {"Посуда": 10, "Ужин": 20}
+if 'rewards' not in st.session_state:
+    st.session_state.rewards = {"Массаж": 50, "Кино": 30}
 
-# Список дел
-TASKS = {
-    "Помыть посуду": 10,
-    "Приготовить ужин": 20,
-    "Выгулять/покормить кота": 5,
-    "Разбор хлама (15 мин)": 30,
-    "Сделать уроки/работу": 25
-}
+df = get_data()
+st.title("💰 Семейный Маркетплейс")
 
-# Список наград
-REWARDS = {
-    "Массаж спины": 50,
-    "Выбор фильма": 30,
-    "Вечер компьютерных игр": 100,
-    "Завтрак в постель": 150
-}
+user = st.sidebar.radio("Кто зашел?", df['Name'].tolist())
+current_balance = df[df['Name'] == user]['Balance'].values[0]
+
+st.header(f"Баланс: {current_balance} 🪙")
+
+tab1, tab2, tab4 = st.tabs(["🎯 Задания", "🛍️ Маркетплейс", "⚙️ Настройки"])
 
 with tab1:
-    st.subheader("Заработать монетки")
-    for task, price in TASKS.items():
-        if st.button(f"{task} (+{price})", key=f"t_{task}"):
-            st.session_state.balance[user] += price
-            st.session_state.history.append(f"✅ {user}: {task} (+{price})")
+    for task, price in st.session_state.tasks.items():
+        if st.button(f"{task} (+{price})"):
+            new_bal = current_balance + price
+            update_balance(user, new_bal)
+            st.success(f"Зачислено! Теперь у тебя {new_bal}")
             st.rerun()
 
 with tab2:
-    st.subheader(f"Купить у партнера ({partner})")
-    for reward, price in REWARDS.items():
-        can_afford = st.session_state.balance[user] >= price
-        if st.button(f"{reward} (-{price})", key=f"r_{reward}", disabled=not can_afford):
-            st.session_state.balance[user] -= price
-            st.session_state.history.append(f"🛒 {user} купил: {reward} (-{price})")
+    for reward, price in st.session_state.rewards.items():
+        can_buy = current_balance >= price
+        if st.button(f"{reward} (-{price})", disabled=not can_buy):
+            new_bal = current_balance - price
+            update_balance(user, new_bal)
             st.balloons()
-            st.success(f"Оплачено! Требуй награду!")
             st.rerun()
 
-with tab3:
-    st.subheader("История действий")
-    for log in reversed(st.session_state.history):
-        st.write(log)
+with tab4:
+    st.subheader("Настроить список")
+    new_t = st.text_input("Новое дело")
+    price_t = st.number_input("Цена", min_value=1, value=10)
+    if st.button("Добавить"):
+        st.session_state.tasks[new_t] = price_t
+        st.rerun()
